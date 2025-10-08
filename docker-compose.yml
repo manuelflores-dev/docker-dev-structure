@@ -1,0 +1,76 @@
+services:
+  php:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    container_name: ${PHP_CONTAINER}
+    volumes:
+      - ./projects:/var/www/html
+      - ./logs/php:/var/log/php   # 🔹 cambio /tmp → /var/log/php
+    environment:  
+      - COMPOSER_ALLOW_SUPERUSER=1
+    networks:
+      - dev-network
+    extra_hosts:
+      - "api.local:172.17.0.1"
+      - "project1.local:172.17.0.1"
+      - "project2.local:172.17.0.1"
+      # Agregar más según tus proyectos o si ocupas comunicar proeyctos unos con otros
+
+  nginx:
+    image: nginx:latest
+    container_name: ${NGINX_CONTAINER}
+    depends_on:
+      - php
+    ports:
+      - "${NGINX_PORT}:80"
+    volumes:
+      - ./projects:/var/www/html:ro
+      - ./docker/nginx/sites:/etc/nginx/conf.d:ro
+      - ./logs/nginx:/var/log/nginx
+    networks:
+      - dev-network
+
+  mariadb:
+    image: mariadb:10.11
+    container_name: ${MARIADB_CONTAINER}
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MARIADB_DATABASE}
+      MYSQL_USER: ${MARIADB_USER}
+      MYSQL_PASSWORD: ${MARIADB_PASSWORD}
+    volumes:
+      - mariadb_data:/var/lib/mysql          # ✅ volumen persistente de datos
+      - ./docker/mariadb/conf.d:/etc/mysql/conf.d:ro
+      - ./logs/mariadb:/var/log/mysql        # ✅ logs accesibles en host
+    ports:
+      - "${MARIADB_PORT}:3306"
+    networks:
+      - dev-network
+
+  mysql:
+    image: mysql:5.7
+    container_name: ${MYSQL_CONTAINER}
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql            # ✅ volumen persistente de datos
+      - ./docker/mysql/conf.d:/etc/mysql/conf.d:ro
+      - ./logs/mysql:/var/log/mysql          # ✅ logs accesibles en host
+    ports:
+      - "${MYSQL_PORT}:3306"
+    networks:
+      - dev-network
+
+volumes:
+  mariadb_data:
+  mysql_data:
+
+networks:
+  dev-network:
+    driver: bridge
